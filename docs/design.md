@@ -86,6 +86,17 @@ from the status line. It is read anyway: if it ever gets added, `BYPASS` starts
 showing up without a code change. Claude Code draws the permission mode itself
 next to the prompt.
 
+**Read from a file:** the peer name (`data-pipeline-3f`). Other sessions use this
+name to send a message to the session. The JSON does not contain it. Claude
+Code 2.1.335 runs the status line command through its hook runner, which sets
+`CLAUDE_PID` to the pid of the Claude Code process. Claude Code writes the
+name to `$CLAUDE_CONFIG_DIR/sessions/<pid>.json` (default `~/.claude`) in the
+field `name`. The directory also keeps files of ended sessions, so only the
+file of `CLAUDE_PID` is read. If the variable or the file is missing, the
+`session` segment shows the session name or `#abcd`, as before. `/rename`
+sets the peer name to the new session name (`nameSource: "user"`), and the
+derived name stops working. The segment then shows the name only once.
+
 ## Context fill is the number that matters
 
 `context_window.used_percentage` predicts when the conversation gets compacted.

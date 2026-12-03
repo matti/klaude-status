@@ -46,7 +46,7 @@ program pure formatting.
 | --- | --- | --- |
 | `path` | repository root emphasized, the rest dimmed, `+name` for added directories (`+Nd` when they do not fit) | - |
 | `git` | `⎇ branch`, `*` modified, `?` unknown, `↑n` ahead, `↓n` behind, `⧉ name` worktree | green clean, yellow modified, gray unknown, magenta detached |
-| `session` | session name, or `#abcd` from the id | - |
+| `session` | session name and peer name (`data-pipeline-3f`), or `#abcd` from the id | - |
 | `model` | display name, `1M` suffix on a 1M-context model | - |
 | `effort` | `low` … `max` | magenta max/xhigh, blue high, dim otherwise |
 | `flags` | `⚡fast`, `no-think`, `200k+`, output style, `@subagent`, vim mode, `PR#n` (a link to the PR) | red means pay attention |

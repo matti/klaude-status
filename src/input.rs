@@ -65,6 +65,10 @@ pub struct Input {
     /// case it ever shows up.
     #[serde(default, deserialize_with = "lenient")]
     pub permission_mode: Option<String>,
+    /// Not in the JSON: the name other sessions use to message this one
+    /// (`data-pipeline-3f`). `main` reads it from Claude Code's session file.
+    #[serde(skip)]
+    pub peer_name: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
