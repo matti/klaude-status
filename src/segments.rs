@@ -225,16 +225,24 @@ impl Ctx<'_> {
     }
 
     /// The session name is what tells parallel sessions apart: same repo,
-    /// different task. An unnamed session shows the start of its id, which is
+    /// different task. The peer name (`data-pipeline-3f`) is what another session
+    /// uses to message this one. Without either, the start of the id is
     /// enough to find the window's transcript.
     fn session(&self) -> Option<String> {
-        match self.input.session_name.as_deref().map(str::trim) {
-            Some(name) if !name.is_empty() => Some(self.p.dim(&truncate(name, 42))),
-            _ => {
-                let id = self.input.session_id.get(..4)?;
-                Some(self.p.dim(&format!("#{id}")))
-            }
-        }
+        let name = self
+            .input
+            .session_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|n| !n.is_empty());
+        let peer = self.input.peer_name.as_deref().filter(|p| Some(*p) != name);
+        let text = match (name, peer) {
+            (Some(name), Some(peer)) => format!("{}{INNER}{peer}", truncate(name, 42)),
+            (Some(name), None) => truncate(name, 42),
+            (None, Some(peer)) => peer.to_owned(),
+            (None, None) => format!("#{}", self.input.session_id.get(..4)?),
+        };
+        Some(self.p.dim(&text))
     }
 
     /// `owner/repo`, for people whose project name repeats across several
@@ -759,5 +767,40 @@ mod tests {
     fn a_name_truncates_cleanly() {
         assert_eq!(truncate("short", 10), "short");
         assert_eq!(truncate("abcdefghij", 5), "abcd…");
+    }
+
+    fn session(json: &str, peer_name: Option<&str>) -> Option<String> {
+        let mut input: Input = serde_json::from_str(json).unwrap();
+        input.peer_name = peer_name.map(str::to_owned);
+        let cfg = Config::default();
+        let ctx = Ctx {
+            input: &input,
+            git: None,
+            p: Painter::new(false),
+            cfg: &cfg,
+            now: 0,
+        };
+        ctx.session()
+    }
+
+    /// The peer name is what another session needs to send a message here,
+    /// so it replaces the id and does not hide behind a session name.
+    #[test]
+    fn the_peer_name_identifies_the_session() {
+        let id = r#"{"session_id":"d3bd8542"}"#;
+        let named = r#"{"session_id":"d3bd8542","session_name":"Fix retries"}"#;
+        assert_eq!(session(id, None).as_deref(), Some("#d3bd"));
+        assert_eq!(
+            session(id, Some("data-pipeline-3f")).as_deref(),
+            Some("data-pipeline-3f")
+        );
+        assert_eq!(
+            session(named, Some("data-pipeline-3f")).as_deref(),
+            Some("Fix retries · data-pipeline-3f")
+        );
+        assert_eq!(
+            session(named, Some("Fix retries")).as_deref(),
+            Some("Fix retries")
+        );
     }
 }

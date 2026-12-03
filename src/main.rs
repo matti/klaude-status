@@ -8,7 +8,8 @@
 //!   produces a partial line, not an error. Completely empty stdin - Claude
 //!   Code's startup probe - prints nothing at all.
 //! * **No subprocesses, no network.** Everything comes from the input JSON or
-//!   is read straight out of `.git` with gitoxide.
+//!   is read straight from a file: `.git` with gitoxide, and the session file
+//!   Claude Code keeps for the peer name.
 //! * **No state.** The same input always produces the same output.
 
 mod config;
@@ -19,7 +20,7 @@ mod segments;
 mod style;
 
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use config::Config;
@@ -37,7 +38,7 @@ fn main() {
     let _ = std::io::stdin().read_to_string(&mut raw);
 
     let cfg = Config::load();
-    let line = respond(&raw, &cfg, cfg.width_limit(terminal_width()));
+    let line = respond(&raw, &cfg, cfg.width_limit(terminal_width()), peer_name());
     log_run(&raw, line.as_deref().unwrap_or(""));
     if let Some(line) = line {
         emit(&line);
@@ -57,12 +58,33 @@ fn emit(text: &str) {
 /// probes the status line with empty stdin when a session starts, and a
 /// fallback rendered there flashes a half-drawn line for the first seconds of
 /// every session. Input with content, however broken, still always renders.
-fn respond(raw: &str, cfg: &Config, width: Option<usize>) -> Option<String> {
+fn respond(
+    raw: &str,
+    cfg: &Config,
+    width: Option<usize>,
+    peer_name: Option<String>,
+) -> Option<String> {
     if raw.trim().is_empty() {
         return None;
     }
-    let input: Input = serde_json::from_str(raw).unwrap_or_default();
+    let mut input: Input = serde_json::from_str(raw).unwrap_or_default();
+    input.peer_name = peer_name;
     Some(build(&input, cfg, width))
+}
+
+/// The name other sessions use to message this one (`data-pipeline-3f`). It is not
+/// in the input JSON, but Claude Code gives the command its own pid in
+/// `CLAUDE_PID` and keeps the name in `sessions/<pid>.json`.
+fn peer_name() -> Option<String> {
+    let pid: u32 = std::env::var("CLAUDE_PID").ok()?.parse().ok()?;
+    let dir = match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(dir) => PathBuf::from(dir),
+        None => PathBuf::from(std::env::var_os("HOME")?).join(".claude"),
+    };
+    let raw = std::fs::read_to_string(dir.join(format!("sessions/{pid}.json"))).ok()?;
+    let session: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let name = session.get("name")?.as_str()?;
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 /// Diagnostic log: `KLAUDE_STATUS_LOG=/path` records every run.
@@ -280,13 +302,13 @@ mod tests {
     fn empty_stdin_prints_nothing_at_all() {
         // The startup probe: Claude Code runs the command once with empty
         // stdin before it has anything to report.
-        assert_eq!(respond("", &plain_cfg(), None), None);
-        assert_eq!(respond(" \n\t", &plain_cfg(), None), None);
+        assert_eq!(respond("", &plain_cfg(), None, None), None);
+        assert_eq!(respond(" \n\t", &plain_cfg(), None, None), None);
     }
 
     #[test]
     fn garbage_input_neither_crashes_nor_prints_an_empty_line() {
-        let out = respond("not json", &plain_cfg(), None).expect("content must render");
+        let out = respond("not json", &plain_cfg(), None, None).expect("content must render");
         // An empty line would look like a broken status line, so the fallback
         // is the working directory.
         assert!(!out.is_empty());

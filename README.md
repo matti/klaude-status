@@ -97,7 +97,7 @@ are yours to choose. Full reference: [docs/configuration.md](docs/configuration.
 | --- | --- |
 | `path` | repository root emphasized, the rest dimmed, `+name` for `/add-dir` directories (`+Nd` when they do not fit) |
 | `git` | `⎇ branch`, `*` modified, `?` check timed out, `↑n`/`↓n` ahead/behind, `⧉ name` worktree |
-| `session` | session name, or `#abcd` from the id |
+| `session` | session name and peer name (`data-pipeline-3f`), or `#abcd` from the id |
 | `model` | display name, plus `1M` on a 1M-context model |
 | `effort` | `low` … `max` |
 | `flags` | `⚡fast`, `no-think`, `200k+`, output style, `@subagent`, vim mode, `PR#n` |
